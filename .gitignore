@@ -1,0 +1,7 @@
+node_modules/
+dist/
+_site/
+data/systems.xml.gz
+*.log
+*.zip
+.DS_Store

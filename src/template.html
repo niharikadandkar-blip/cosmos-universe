@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COSMOS — Explore Every Known World</title>
+<meta name="claude:search" content="Interactive 3D universe: fly through the solar system, every exoplanet system from the NASA Exoplanet Archive as an orbiting 3D system with real data, galaxies, nebulae and a black hole.">
+<style>
+:root{--gold:#f3c98b;--ink:#eef1fa;--dim:#b4bcd4;--panel:rgba(6,8,18,.8)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Georgia,"Times New Roman",serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#c:active{cursor:grabbing}
+.panel{position:fixed;background:var(--panel);border:1px solid rgba(243,201,139,.2);border-radius:12px;backdrop-filter:blur(6px);z-index:4}
+.kicker{font:12px/1.2 system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+h2{font-weight:normal;margin:8px 0 6px;font-size:26px;line-height:1.15}
+p{color:var(--dim);line-height:1.55;margin:0 0 10px;font-size:15px}
+button,select,input{font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:7px 13px}
+button{cursor:pointer}
+button:hover,button:focus-visible,select:focus,input:focus{border-color:var(--gold);outline:none}
+a{color:var(--gold)}
+#top{top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:999px}
+#top .brand{font-size:18px;letter-spacing:.18em;margin-right:6px}
+#q{width:230px}
+#legend{left:12px;bottom:12px;padding:10px 14px;font:13px/1.5 system-ui,sans-serif;color:#aab3cc;border-radius:12px;max-width:360px}
+#legend b{color:var(--ink);font-weight:600}
+#info{right:16px;top:70px;width:min(380px,calc(100vw - 32px));padding:18px 20px;display:none;max-height:calc(100vh - 110px);overflow:auto}
+#info.on{display:block}
+#info ul{margin:6px 0 10px;padding-left:18px;color:var(--dim);font-size:14px;line-height:1.5}
+#iCredit{font:11px/1.4 system-ui,sans-serif;color:#8d96b2}
+.fact{border-left:2px solid var(--gold);padding-left:10px;color:var(--ink)!important;font-style:italic}
+#tour{bottom:14px;left:50%;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));padding:12px 16px;display:none}
+#tour.on{display:block}
+#tip{position:fixed;pointer-events:none;font:13px system-ui,sans-serif;background:rgba(0,0,0,.65);color:#e6ecff;padding:3px 8px;border-radius:6px;display:none;z-index:5;white-space:nowrap}
+.lbl{position:fixed;transform:translate(-50%,-140%);font:12px system-ui,sans-serif;color:#e4eaff;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:6px;cursor:pointer;white-space:nowrap;display:none;z-index:3}
+.lbl:hover{color:var(--gold)}
+#intro{position:fixed;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;z-index:6;transition:opacity 2.2s}
+#intro.gone{opacity:0}
+#intro h1{font-weight:normal;letter-spacing:.2em;font-size:clamp(44px,9vw,110px);margin:0;text-shadow:0 0 50px rgba(243,201,139,.25)}
+#intro p{color:var(--dim)}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,#0b0d1f 0%,#000 75%);z-index:20;transition:opacity 1.6s;padding:24px;text-align:center}
+#start.gone{opacity:0;pointer-events:none}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+@media (max-width:700px){#q{width:120px}#info{top:auto;bottom:90px;left:8px;right:8px;width:auto;max-height:45vh}#legend{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Interactive 3D universe. Drag to look around, W A S D to fly, scroll to move, click any object to learn about it."></canvas>
+<div id="labels"></div>
+<div id="tip"></div>
+
+<div id="intro" aria-hidden="true"><div><div class="kicker">Explore every known world</div><h1>COSMOS</h1><p>Flying from deep space into our solar system…</p></div></div>
+
+<div id="top" class="panel">
+  <span class="brand">COSMOS</span>
+  <input id="q" list="names" placeholder="Search planets, stars, galaxies…" aria-label="Search">
+  <datalist id="names"></datalist>
+  <button id="bSolar">Solar system</button>
+  <button id="bBrowse" aria-expanded="false" aria-controls="browse">Browse objects</button>
+  <button id="bTour">Highlights</button>
+  <button id="bIntro">Replay intro</button>
+  <button id="bMotion" aria-pressed="false" title="Turn off slow automatic motion">Motion: full</button>
+  <button id="snd">Sound: off</button>
+</div>
+
+<section id="legend" class="panel" aria-label="About this view">
+  <b id="cntSys"><span class="cntS"></span></b> star systems and <b id="cntPl"><span class="cntP"></span></b> planets from the NASA Exoplanet Archive (Planetary Systems table).
+  Click any star to see its planets, and fly in to watch them orbit. Star distances are real, but compressed for display. Not an official NASA product.
+  <span class="sitelinks"><a href="about.html">About</a> · <a href="credits.html">Credits</a> · <a href="privacy.html">Privacy</a></span>
+</section>
+
+<section id="info" class="panel" aria-live="polite">
+  <button id="iClose" style="position:absolute;right:10px;top:10px;padding:2px 10px" aria-label="Close">×</button>
+  <img id="iImg" alt="" hidden style="width:100%;border-radius:8px;margin-bottom:6px;max-height:200px;object-fit:cover">
+  <div class="kicker" id="iType"></div>
+  <h2 id="iName"></h2>
+  <p id="iText"></p>
+  <ul id="iList"></ul>
+  <p class="fact" id="iFact"></p>
+  <p id="iCredit"></p>
+  <div class="row" style="justify-content:flex-start;margin-top:6px">
+    <button id="iFly">Fly there</button>
+    <a id="iLink" target="_blank" rel="noopener noreferrer">Learn more →</a>
+  </div>
+</section>
+
+<section id="browse" class="panel" aria-label="Browse objects" style="left:12px;top:70px;width:min(300px,calc(100vw - 24px));padding:12px 14px;display:none;max-height:calc(100vh - 120px);overflow:auto">
+  <div class="kicker">Browse objects</div>
+  <p style="margin:6px 0 8px;font-size:13px">Use Tab and Enter to fly to an object. Each one opens its facts.</p>
+  <h3 style="font-weight:normal;font-size:14px;color:var(--gold);margin:8px 0 4px">Solar system</h3>
+  <div id="browseSolar" class="row" style="justify-content:flex-start;margin:0 0 8px"></div>
+  <h3 style="font-weight:normal;font-size:14px;color:var(--gold);margin:8px 0 4px">Notable star systems</h3>
+  <div id="browseSys" class="row" style="justify-content:flex-start;margin:0 0 8px"></div>
+  <h3 style="font-weight:normal;font-size:14px;color:var(--gold);margin:8px 0 4px">Deep sky</h3>
+  <div id="browseDeep" class="row" style="justify-content:flex-start;margin:0"></div>
+</section>
+
+<section id="tour" class="panel" aria-label="Highlights tour">
+  <div class="kicker" id="tName"></div>
+  <p id="tText" style="margin:6px 0"></p>
+  <div class="row" style="margin-top:4px">
+    <button id="tPrev">‹ Back</button>
+    <button id="tNext">Next ›</button>
+    <button id="tClose">Close</button>
+  </div>
+</section>
+
+<div id="start">
+  <div style="max-width:560px">
+    <div class="kicker">Explore every known world</div>
+    <h1 style="font-weight:normal;letter-spacing:.14em;font-size:clamp(44px,8vw,88px);margin:14px 0">COSMOS</h1>
+    <p>Fly from deep space into our solar system, then visit <span class="cntS"></span> star systems and <span class="cntP"></span> planets from NASA’s exoplanet archive. Drag to look, W A S D to fly, click anything to learn about it. Sound is optional.</p>
+    <div class="row">
+      <button id="beginSound">Enter with sound</button>
+      <button id="beginSilent">Enter silently</button>
+    </div>
+  </div>
+</div>
+
+<!--THREE-->
+<script>
+const TEXSRC={sun:"assets/tex_sun.jpg",mercury:"assets/tex_mercury.jpg",venus:"assets/tex_venus.jpg",earth:"assets/tex_earth.jpg",moon:"assets/tex_moon.jpg",mars:"assets/tex_mars.jpg",jupiter:"assets/tex_jupiter.jpg",saturn:"assets/tex_saturn.jpg",neptune:"assets/tex_neptune.jpg",pluto:"assets/tex_pluto.jpg"};
+const SKY={equi:"assets/sky_equi.jpg"};
+const EXO=/*EXO_JSON*/;
+</script>
+<script>/*LOGIC*/</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+const LOGIC=window.COSMOS_LOGIC;
+let reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- renderer and scene ----------
+const cv=$('c');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+const skyTex=new THREE.TextureLoader().load(SKY.equi);skyTex.mapping=THREE.EquirectangularReflectionMapping;scene.background=skyTex;
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.5,9000);
+cam.rotation.order='YXZ';
+const st={yaw:0,pitch:-0.35,pos:new THREE.Vector3(0,70,220)};
+const TL=new THREE.TextureLoader();
+const tex=s=>TL.load(s);
+function glowTex(r,g,b){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const gr=x.createRadialGradient(128,128,0,128,128,128);
+  gr.addColorStop(0,`rgba(${r},${g},${b},1)`);gr.addColorStop(0.25,`rgba(${r},${g},${b},0.45)`);gr.addColorStop(1,`rgba(${r},${g},${b},0)`);
+  x.fillStyle=gr;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c);
+}
+const GLOW_SUN=glowTex(255,180,90), GLOW_BLUE=glowTex(120,170,255), GLOW_WHITE=glowTex(255,255,255);
+function addGlow(parent,tex,size,color){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:color||0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  s.scale.set(size,size,1);parent.add(s);return s;
+}
+const lights=new THREE.Group();scene.add(lights);
+const sunLight=new THREE.PointLight(0xfff4e0,2.6,0,0);scene.add(sunLight);
+scene.add(new THREE.AmbientLight(0x3a4466,0.45));
+
+// ---------- solar system (real order and relative sizes, display scale) ----------
+const clickable=[];
+const byKey={};
+const SOLAR=[
+ {id:'sun',name:'The Sun',type:'Star',pos:[0,0,0],r:6,tex:'sun',glow:1,spin:0.05,
+  text:'Our star. It holds more than 99 percent of the mass in the solar system.',
+  facts:['Sunlight takes about eight minutes to reach Earth.','Its core fuses about 600 million tons of hydrogen every second.'],link:'https://science.nasa.gov/sun/'},
+ {id:'mercury',name:'Mercury',type:'Planet',parent:'sun',a:20,a0:0.5,spd:0.8,r:0.8,tex:'mercury',text:'The smallest planet, and the closest to the Sun.',facts:['A day on Mercury lasts longer than its year.'],link:'https://science.nasa.gov/mercury/'},
+ {id:'venus',name:'Venus',type:'Planet',parent:'sun',a:28,a0:2,spd:0.55,r:1.3,tex:'venus',atmo:[255,200,120],text:'The hottest planet, wrapped in thick clouds of carbon dioxide.',facts:['Venus spins backwards compared with most planets.'],link:'https://science.nasa.gov/venus/'},
+ {id:'earth',name:'Earth',type:'Planet',parent:'sun',a:38,a0:4,spd:0.4,r:1.4,tex:'earth',spin:0.4,atmo:[120,170,255],photo:'assets/panel_earth.jpg',photoCredit:'Photo: NASA, Apollo 17 “Blue Marble” (public domain). Surface map: artistic.',text:'Our home, and the only place we know of with life.',facts:['Earth is the densest planet in the solar system.'],link:'https://science.nasa.gov/earth/'},
+ {id:'moon',name:'The Moon',type:'Moon',parent:'earth',a:4,spd:2,r:0.4,tex:'moon',photo:'assets/panel_moon.jpg',photoCredit:'Photo: NASA / GSFC / Arizona State University (verify the exact download page). Surface map: artistic.',text:'Earth’s only natural satellite.',facts:['The Moon is moving about 3.8 centimeters farther from Earth every year.'],link:'https://science.nasa.gov/moon/'},
+ {id:'mars',name:'Mars',type:'Planet',parent:'sun',a:50,a0:1,spd:0.27,r:1,tex:'mars',spin:0.35,atmo:[255,140,90],photo:'assets/panel_mars.jpg',photoCredit:'Photo: NASA (source file from nasa.gov; confirm the exact image credit). Surface map: artistic.',text:'The red planet: cold, dusty, and home to the tallest known volcano in the solar system.',facts:['Olympus Mons is about two and a half times as tall as Mount Everest.'],link:'https://science.nasa.gov/mars/'},
+ {id:'ceres',name:'Ceres',type:'Dwarf planet',parent:'sun',a:62,a0:3,spd:0.2,r:0.45,color:0x8c8577,text:'The largest object in the asteroid belt, and a dwarf planet.',facts:['Ceres is about 940 kilometers across.'],link:'https://science.nasa.gov/dwarf-planets/ceres/'},
+ {id:'jupiter',name:'Jupiter',type:'Planet',parent:'sun',a:80,a0:2.5,spd:0.12,r:3.6,tex:'jupiter',spin:0.8,atmo:[255,220,180],text:'The giant of the solar system, more than twice as massive as all the other planets combined.',facts:['Its Great Red Spot is a storm larger than Earth that has raged for centuries.'],link:'https://science.nasa.gov/jupiter/'},
+ {id:'saturn',name:'Saturn',type:'Planet',parent:'sun',a:105,a0:0.8,spd:0.08,r:3.2,tex:'saturn',ring:{r0:4.6,r1:7.8,col:0xd8c9a5,op:0.6},spin:0.6,text:'A gas giant wrapped in bright rings made of countless pieces of ice and rock.',facts:['Saturn’s average density is lower than water’s, so in principle it would float.'],link:'https://science.nasa.gov/saturn/'},
+ {id:'uranus',name:'Uranus',type:'Planet',parent:'sun',a:130,a0:4.5,spd:0.05,r:2.2,color:0x9fd8e0,atmo:[150,220,230],text:'An ice giant with a faint ring system.',facts:['Uranus is tilted on its side, so it appears to roll around the Sun.'],link:'https://science.nasa.gov/uranus/'},
+ {id:'neptune',name:'Neptune',type:'Planet',parent:'sun',a:155,a0:5.5,spd:0.04,r:2.1,tex:'neptune',atmo:[90,130,255],text:'The most distant planet from the Sun, a deep-blue ice giant.',facts:['Neptune has the fastest winds in the solar system, over 2,000 km/h.'],link:'https://science.nasa.gov/neptune/'},
+ {id:'pluto',name:'Pluto',type:'Dwarf planet',parent:'sun',a:185,a0:1.2,spd:0.03,r:0.5,tex:'pluto',text:'A dwarf planet in the icy Kuiper Belt beyond Neptune.',facts:['Pluto has a heart-shaped plain of nitrogen ice.'],link:'https://science.nasa.gov/dwarf-planets/pluto/'}
+];
+SOLAR.forEach(o=>{byKey[o.id]=o;o.ang=o.a0||0;});
+const RS=2.2;
+SOLAR.forEach(o=>{
+  const sz=o.r*(o.id==='sun'?1:RS);
+  let m;
+  if(o.id==='sun'){
+    m=new THREE.Mesh(new THREE.SphereGeometry(sz,64,64),new THREE.MeshBasicMaterial({map:tex(TEXSRC.sun)}));
+    addGlow(m,GLOW_SUN,sz*6,0xffb070);
+    addGlow(m,GLOW_SUN,sz*3,0xffe0b0);
+  } else {
+    m=new THREE.Mesh(new THREE.SphereGeometry(sz,48,48),new THREE.MeshStandardMaterial({map:TEXSRC[o.tex]?tex(TEXSRC[o.tex]):null,color:o.color||0xffffff,roughness:0.85,metalness:0}));
+    if(o.atmo){
+      const h=new THREE.Mesh(new THREE.SphereGeometry(sz*1.12,40,40),new THREE.MeshBasicMaterial({color:new THREE.Color(o.atmo[0]/255,o.atmo[1]/255,o.atmo[2]/255),side:THREE.BackSide,transparent:true,opacity:0.18,blending:THREE.AdditiveBlending,depthWrite:false}));
+      m.add(h);
+    }
+  }
+  if(o.ring){
+    const rg=new THREE.Mesh(new THREE.RingGeometry(o.ring.r0*RS/2.2*1.0,o.ring.r1*RS/2.2*1.0,160),new THREE.MeshBasicMaterial({color:o.ring.col,side:THREE.DoubleSide,transparent:true,opacity:o.ring.op,depthWrite:false}));
+    rg.rotation.x=Math.PI/2;m.add(rg);
+  }
+  o.mesh=m;m.userData.solar=o;scene.add(m);clickable.push(m);
+  if(o.parent==='sun'&&o.a){
+    const pts=[];for(let i=0;i<=160;i++){const a=i/160*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*o.a,0,Math.sin(a)*o.a));}
+    scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x2e3a62,transparent:true,opacity:0.55})));
+  }
+});
+// Asteroid belt and Kuiper belt as 3D particle rings (illustration of their layout)
+function ringParticles(r0,r1,n,h,col,size){
+  const p=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const r=r0+Math.random()*(r1-r0),a=Math.random()*Math.PI*2;p[i*3]=Math.cos(a)*r;p[i*3+1]=(Math.random()-.5)*h;p[i*3+2]=Math.sin(a)*r;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  const pts=new THREE.Points(g,new THREE.PointsMaterial({size:size,color:col,transparent:true,opacity:0.85,depthWrite:false}));
+  scene.add(pts);return pts;
+}
+const beltPts=ringParticles(56,68,3200,2.4,0xb8aea0,0.9);
+const kuiperPts=ringParticles(190,225,2000,10,0xbfd0f0,1.5);
+
+// ---------- galaxies, nebula, black hole (3D particle models, illustrations) ----------
+function spiralGalaxy(n,arms,rad,tilt){
+  const p=new Float32Array(n*3),c=new Float32Array(n*3);
+  const inner=new THREE.Color(0xffe2a8),outer=new THREE.Color(0x7fa8ff),col=new THREE.Color();
+  for(let i=0;i<n;i++){
+    const f=Math.pow(Math.random(),0.7),r=f*rad+2,arm=(i%arms)*(Math.PI*2/arms);
+    const a=arm+r*0.045+(Math.random()-.5)*0.5,h=(Math.random()-.5)*(10*(1-f)+1);
+    p[i*3]=r*Math.cos(a);p[i*3+1]=h;p[i*3+2]=r*Math.sin(a);
+    col.copy(inner).lerp(outer,f);c[i*3]=col.r;c[i*3+1]=col.g;c[i*3+2]=col.b;
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  const grp=new THREE.Group();
+  const pts=new THREE.Points(g,new THREE.PointsMaterial({size:1.6,vertexColors:true,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+  grp.add(pts);
+  addGlow(grp,GLOW_WHITE,rad*0.6,0xffe6b0);
+  grp.rotation.x=tilt;grp.userData.spin=0.06;
+  return grp;
+}
+const galaxies=[];
+function placeGalaxy(obj,pos,rad,tilt,spin,label,info){
+  obj.position.set(...pos);scene.add(obj);
+  obj.userData.spin=spin;obj.userData.label=label;obj.userData.info=info;
+  galaxies.push(obj);
+  if(obj.children[0]) clickable.push(obj.children[0]);
+  obj.children[0].userData.galaxy=obj;
+  return obj;
+}
+const ANDROM=placeGalaxy(spiralGalaxy(9000,2,260,0.5),[-1100,300,-900],260,0.5,0.03,'Andromeda galaxy',
+ {type:'Galaxy (3D model)',name:'Andromeda galaxy',text:'Our nearest large neighbor galaxy, shown as a 3D model.',facts:['Andromeda is about 2.5 million light-years away.'],link:'https://science.nasa.gov/universe/',credit:'Procedural 3D model, illustration (not a photograph).'});
+const SPIRAL=placeGalaxy(spiralGalaxy(7000,3,200,-0.7),[950,-200,650],200,-0.7,0.05,'Spiral galaxy',
+ {type:'Galaxy (3D model)',name:'Spiral galaxy',text:'A spiral galaxy: a huge island of stars, gas and dust.',facts:['Galaxies like this one contain hundreds of billions of stars.'],link:'https://science.nasa.gov/universe/',credit:'Procedural 3D model, illustration.'});
+// Nebula: drifting colored gas particles
+const NEB=new THREE.Group();NEB.position.set(-500,-150,420);scene.add(NEB);
+(()=>{
+  const n=5000,p=new Float32Array(n*3),c=new Float32Array(n*3);
+  const cols=[[1,0.37,0.54],[0.35,0.72,1],[0.69,0.55,1],[1,0.7,0.42]];
+  for(let i=0;i<n;i++){
+    const k=Math.floor(Math.random()*4),cl=cols[k];
+    const g=Math.floor(Math.random()*5),gx=(g%3-1)*120,gz=(Math.floor(g/3)-0.5)*120;
+    p[i*3]=gx+(Math.random()-.5)*150;p[i*3+1]=(Math.random()-.5)*90;p[i*3+2]=gz+(Math.random()-.5)*150;
+    c[i*3]=cl[0];c[i*3+1]=cl[1];c[i*3+2]=cl[2];
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  NEB.add(new THREE.Points(g,new THREE.PointsMaterial({size:3,vertexColors:true,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false})));
+  NEB.userData={label:'Colorful nebula',info:{type:'Nebula (3D model)',name:'Colorful nebula',text:'Clouds of gas glowing in many colors, lit by nearby young stars.',facts:['Stars are born inside clouds like this one.'],link:'https://science.nasa.gov/universe/',credit:'Procedural 3D model, illustration.'}};
+  clickable.push(NEB.children[0]);NEB.children[0].userData.galaxy=NEB;
+})();
+// Black hole in M87: accretion disk and photon ring
+const BH=new THREE.Group();BH.position.set(0,0,-1500);scene.add(BH);
+(()=>{
+  const core=new THREE.Mesh(new THREE.SphereGeometry(18,48,48),new THREE.MeshBasicMaterial({color:0x000000}));
+  BH.add(core);
+  const n=6000,p=new Float32Array(n*3),c=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const r=24+Math.random()*60,a=Math.random()*Math.PI*2;p[i*3]=Math.cos(a)*r;p[i*3+1]=(Math.random()-.5)*2;p[i*3+2]=Math.sin(a)*r;
+    const t=(r-24)/60;c[i*3]=1;c[i*3+1]=0.8-0.45*t;c[i*3+2]=0.35*(1-t);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  const disk=new THREE.Points(g,new THREE.PointsMaterial({size:2.4,vertexColors:true,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  disk.rotation.x=1.2;BH.add(disk);BH.userData.disk=disk;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(18.5,20.5,128),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.7,side:THREE.DoubleSide}));
+  ring.rotation.x=1.2;BH.add(ring);
+  core.userData.galaxy=BH;clickable.push(core);
+  BH.userData.label='Black hole in M87';BH.userData.info={type:'Black hole (3D model)',name:'Black hole in M87',text:'The black hole at the center of galaxy M87, about 6.5 billion times the mass of the Sun.',facts:['In 2019 astronomers photographed its shadow, with glowing gas swirling around it.'],link:'https://science.nasa.gov/universe/black-holes/',credit:'3D model, illustration. The real photograph is by the Event Horizon Telescope Collaboration.'};
+})();
+// Milky Way disk of dust, around the solar system
+(()=>{
+  const n=7000,p=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const r=300+Math.random()*420,a=Math.random()*Math.PI*2;p[i*3]=Math.cos(a)*r;p[i*3+1]=(Math.random()-.5)*36;p[i*3+2]=Math.sin(a)*r;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.6,color:0xa0907a,transparent:true,opacity:0.3,depthWrite:false})));
+})();
+
+// ---------- exoplanet systems (real data from the NASA Exoplanet Archive) ----------
+const SYS_R=LOGIC.sysRadius;
+const sysPos=[];
+const sysN=EXO.length;
+const sp=new Float32Array(sysN*3),sc=new Float32Array(sysN*3);
+const tempColor=LOGIC.tempColor;
+EXO.forEach((s,i)=>{
+  const ra=s.ra*Math.PI/180,de=s.de*Math.PI/180,R=SYS_R(s.d);
+  const v=new THREE.Vector3(R*Math.cos(de)*Math.cos(ra),R*Math.sin(de),-R*Math.cos(de)*Math.sin(ra));
+  sysPos.push(v);
+  sp[i*3]=v.x;sp[i*3+1]=v.y;sp[i*3+2]=v.z;
+  const c=tempColor(s.st);sc[i*3]=c[0];sc[i*3+1]=c[1];sc[i*3+2]=c[2];
+  s.idx=i;
+});
+const sysGeo=new THREE.BufferGeometry();
+sysGeo.setAttribute('position',new THREE.BufferAttribute(sp,3));
+sysGeo.setAttribute('color',new THREE.BufferAttribute(sc,3));
+const sysPoints=new THREE.Points(sysGeo,new THREE.PointsMaterial({size:5,vertexColors:true,transparent:true,opacity:0.95,sizeAttenuation:true,depthWrite:false}));
+scene.add(sysPoints);
+// Background stars (real bright-star field is kept as a 3D point field)
+(()=>{
+  const n=6000,p=new Float32Array(n*3),c=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const u=Math.random()*2-1,a=Math.random()*Math.PI*2,s=Math.sqrt(1-u*u),R=2600+Math.random()*2200;p[i*3]=R*s*Math.cos(a);p[i*3+1]=R*u;p[i*3+2]=R*s*Math.sin(a);const k=0.5+Math.random()*0.5;c[i*3]=k;c[i*3+1]=k;c[i*3+2]=k*1.05;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,vertexColors:true,transparent:true,depthWrite:false})));
+})();
+
+// Focused system: star + its planets orbiting in 3D
+let focus=null;
+const planetColor=LOGIC.planetColor;
+function buildFocus(s){
+  if(focus&&focus.sys===s)return focus;
+  if(focus)scene.remove(focus.group);
+  const grp=new THREE.Group();grp.position.copy(sysPos[s.idx]);scene.add(grp);
+  const starR=clamp(2.6+(s.sr||1)*0.9,2.4,8);
+  const star=new THREE.Mesh(new THREE.SphereGeometry(starR,32,32),new THREE.MeshBasicMaterial({color:new THREE.Color(...tempColor(s.st))}));
+  grp.add(star);addGlow(grp,GLOW_WHITE,starR*7,0xffffff);
+  const planets=[];
+  s.p.forEach((p,k)=>{
+    const a=p.a?clamp(5+9*Math.log10(1+p.a*10),5,40):(7+k*3);
+    const pr=clamp(0.35+0.9*Math.cbrt(p.m||0.2),0.3,3.2);
+    const m=new THREE.Mesh(new THREE.SphereGeometry(pr,24,24),new THREE.MeshStandardMaterial({color:planetColor(p.m),roughness:0.8}));
+    grp.add(m);
+    const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:97},(_,j)=>new THREE.Vector3(Math.cos(j/96*6.283)*a,0,Math.sin(j/96*6.283)*a))),new THREE.LineBasicMaterial({color:0x3a4a78,transparent:true,opacity:0.55}));
+    grp.add(ring);
+    const spd=p.P?(2*Math.PI)/(p.P/10):0.3;
+    planets.push({mesh:m,a,ang:k*1.7,spd:clamp(spd,0.12,1.2),data:p});
+    m.userData.planet={sys:s,p};
+    clickable.push(m);
+  });
+  focus={sys:s,group:grp,planets};
+  return focus;
+}
+function clearFocus(){
+  if(!focus)return;
+  scene.remove(focus.group);
+  focus.planets.forEach(pl=>{const i=clickable.indexOf(pl.mesh);if(i>=0)clickable.splice(i,1);});
+  focus=null;
+}
+
+// ---------- labels ----------
+const labelsEl=$('labels');
+const labelList=[];
+function addLabel(text,obj,onClick,lim){
+  const d=document.createElement('div');d.className='lbl';d.textContent=text;
+  d.addEventListener('click',e=>{e.stopPropagation();onClick();});
+  labelsEl.appendChild(d);labelList.push({el:d,obj,lim});return d;
+}
+const SOLAR_LABELS=SOLAR.map(o=>addLabel(o.name,o.mesh,()=>showSolar(o),520));
+const GAL_LABELS=[ANDROM,SPIRAL,NEB,BH].map(g=>addLabel(g.userData.label,g,()=>showInfoObj(g.userData.info),3000));
+let focusLabel=null;
+function updateLabels(){
+  const v=new THREE.Vector3();
+  for(const L of labelList){
+    if(!L.obj||!L.obj.position)continue;
+    if(L.obj===focusLabel) {}
+    v.copy(L.obj.position?L.obj.position:L.obj.getWorldPosition(new THREE.Vector3()));
+    if(L.obj.isObject3D&&L.obj.parent&&L.obj.parent!==scene) v.copy(L.obj.getWorldPosition(new THREE.Vector3()));
+    const dist=cam.position.distanceTo(v);
+    if(dist>L.lim){L.el.style.display='none';continue;}
+    v.project(cam);
+    if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){L.el.style.display='none';continue;}
+    L.el.style.display='block';
+    L.el.style.left=((v.x+1)/2*innerWidth)+'px';
+    L.el.style.top=((1-v.y)/2*innerHeight)+'px';
+  }
+}
+
+// ---------- info panel ----------
+let current=null;
+function show(o){
+  current=o;
+  chime();
+  $('iType').textContent=o.type;$('iName').textContent=o.name;$('iText').textContent=o.text;
+  const list=$('iList');list.textContent='';
+  (o.lines||[]).forEach(t=>{const li=document.createElement('li');li.textContent=t;list.appendChild(li);});
+  $('iFact').textContent=o.facts&&o.facts.length?'Surprising fact: '+o.facts[0]:'';
+  if(o.img){$('iImg').src=o.img;$('iImg').alt=o.name;$('iImg').hidden=false;}else{$('iImg').hidden=true;}
+  $('iCredit').textContent=o.credit||'';
+  $('iLink').href=o.link||'#';$('iLink').hidden=!o.link;
+  $('info').classList.add('on');
+}
+function showInfoObj(info){show({type:info.type,name:info.name,text:info.text,facts:info.facts,link:info.link,credit:info.credit,img:info.img||null,lines:info.lines||[]});}
+function showSolar(o){
+  show({type:o.type,name:o.name,text:o.text,facts:o.facts,link:o.link,img:o.photo||null,credit:o.photoCredit||o.credit||'Surface map: artistic texture (Planet Pixel Emporium via the three.js examples, MIT). Not a photograph.',lines:[]});
+  current={flyObj:o.mesh,type:o.type,name:o.name};
+}
+function showSystem(s){
+  const lines=[];
+  if(s.d)lines.push('Distance: about '+Math.round(s.d)+' parsecs ('+Math.round(s.d*3.26).toLocaleString()+' light-years).');
+  if(s.st)lines.push('Star temperature: about '+Math.round(s.st).toLocaleString()+' K.');
+  if(s.sm)lines.push('Star mass: '+s.sm+' times the Sun.');
+  if(s.sr)lines.push('Star radius: '+s.sr+' times the Sun.');
+  lines.push(s.p.length+' planet'+(s.p.length===1?'':'s')+' discovered.');
+  s.p.slice(0,8).forEach(p=>lines.push(p.n+(p.y?' (found '+p.y+(p.d?', '+p.d.toLowerCase():'')+')':'')+(p.m?'; about '+p.m.toFixed(2)+' Jupiter masses':'')));
+  if(s.p.length>8)lines.push('…and '+(s.p.length-8)+' more in the catalog.');
+  const first=s.p.map(p=>p.y).filter(Boolean).sort()[0];
+  const posNote=s.pos==='placed'?' Sky position not in the NASA table: placed by a fixed rule, not measured.':'';
+  show({type:'Star system',name:s.n,text:'A star with '+s.p.length+' known planet'+(s.p.length===1?'':'s')+', from the NASA Exoplanet Archive Planetary Systems table.',facts:first?['The first planet here was discovered in '+first+'.']:[],link:'https://exoplanetarchive.ipac.caltech.edu/',lines,credit:'Data: NASA Exoplanet Archive, Planetary Systems table (default parameter set). Planet sizes and orbits are compressed for display.'+posNote});
+  current={flySys:s};
+}
+
+// ---------- camera control ----------
+let tw=null;const keys={};
+function fwd(v=new THREE.Vector3()){return v.set(-Math.sin(st.yaw)*Math.cos(st.pitch),Math.sin(st.pitch),-Math.cos(st.yaw)*Math.cos(st.pitch));}
+function rightV(v=new THREE.Vector3()){return v.set(Math.cos(st.yaw),0,-Math.sin(st.yaw));}
+function aimAt(t){const d=new THREE.Vector3().subVectors(t,st.pos).normalize();st.yaw=Math.atan2(-d.x,-d.z);st.pitch=Math.asin(clamp(d.y,-1,1));}
+function worldOf(o){
+  if(o.flyObj)return o.flyObj.getWorldPosition(new THREE.Vector3());
+  return null;
+}
+function flyToPoint(target,dist,label){
+  const dir=st.pos.clone().sub(target);if(dir.length()<1)dir.set(0.3,0.25,1);dir.normalize();
+  const goal=target.clone().addScaledVector(dir,dist);
+  tw={from:st.pos.clone(),to:goal,look:target.clone(),t0:performance.now(),dur:2600};
+}
+function flyTo(o){
+  if(!o)return;
+  if(o.flySys){
+    const s=o.flySys,t=sysPos[s.idx].clone();
+    buildFocus(s);focusLabel=null;
+    flyToPoint(t,s.p.length?60:40);
+    showSystem(s);
+  } else if(o.flyObj){
+    const t=o.flyObj.getWorldPosition(new THREE.Vector3());
+    flyToPoint(t,o.flyObj.geometry&&o.flyObj.geometry.parameters?Math.max(12,o.flyObj.geometry.parameters.radius*8):60);
+  } else if(o.position){
+    flyToPoint(o.position.clone(),260);
+  }
+}
+function updateTween(){
+  if(!tw)return;
+  const k=clamp((performance.now()-tw.t0)/tw.dur,0,1),e=ease(k);
+  st.pos.lerpVectors(tw.from,tw.to,e);
+  aimAt(tw.look);
+  if(k>=1)tw=null;
+}
+function moveKeys(dt){
+  const sp2=60*(keys.shift?3:1)*dt;const f=fwd(),r=rightV();
+  if(keys.w||keys.arrowup)st.pos.addScaledVector(f,sp2);
+  if(keys.s||keys.arrowdown)st.pos.addScaledVector(f,-sp2);
+  if(keys.a||keys.arrowleft)st.pos.addScaledVector(r,-sp2);
+  if(keys.d||keys.arrowright)st.pos.addScaledVector(r,sp2);
+  if(keys.q)st.pos.y-=sp2;if(keys.e)st.pos.y+=sp2;
+}
+addEventListener('keydown',e=>{
+  if(!started)return;
+  const k=e.key.toLowerCase();keys[k]=true;
+  if('wasdqe'.includes(k)||k.startsWith('arrow'))tw=null;
+  if(k==='escape')$('info').classList.remove('on');
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+
+// ---------- mouse ----------
+const ray=new THREE.Raycaster();ray.params.Points={threshold:3.5};
+const ndc=new THREE.Vector2();
+function pickAt(x,y){
+  ray.params.Points.threshold=Math.max(2.5,cam.position.length()*0.012);
+  ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+  const hits=ray.intersectObjects(clickable,false);
+  if(hits.length){
+    const o=hits[0].object;
+    if(o.userData.solar)return {flyObj:o.userData.solar.mesh,solar:o.userData.solar};
+    if(o.userData.planet)return {planet:o.userData.planet};
+    if(o.userData.galaxy)return {info:o.userData.galaxy.userData.info||o.userData.galaxy.userData.info,group:o.userData.galaxy};
+  }
+  const hp=ray.intersectObject(sysPoints,false);
+  if(hp.length){return {sys:EXO[hp[0].index]};}
+  return null;
+}
+let down=null,moved=0;
+cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};moved=0;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{
+  if(!down){hoverTip(e);return;}
+  moved+=Math.abs(e.movementX)+Math.abs(e.movementY);
+  if(moved>4)tw=null;
+  st.yaw-=e.movementX*0.0028;st.pitch=clamp(st.pitch-e.movementY*0.0028,-1.5,1.5);
+});
+cv.addEventListener('pointerup',e=>{
+  if(down&&moved<6){
+    const h=pickAt(e.clientX,e.clientY);
+    if(h){
+      if(h.solar)showSolar(h.solar);
+      else if(h.planet){show({type:'Planet (NASA archive)',name:h.planet.p.n,text:'A planet discovered around '+h.planet.sys.n+'.',facts:[],lines:[h.planet.p.m?'Mass: about '+h.planet.p.m.toFixed(2)+' Jupiter masses.':'',h.planet.p.r?'Radius: about '+h.planet.p.r.toFixed(2)+' Jupiter radii.':'',h.planet.p.a?'Orbit: about '+h.planet.p.a.toFixed(3)+' AU from its star.':'',h.planet.p.P?'Orbit period: about '+h.planet.p.P.toFixed(1)+' days.':'',h.planet.p.y?'Discovered in '+h.planet.p.y+(h.planet.p.d?' by '+h.planet.p.d.toLowerCase():'')+'.':''].filter(Boolean),link:'https://exoplanetarchive.ipac.caltech.edu/',credit:'Data: NASA Exoplanet Archive, Planetary Systems table.'});current={flySys:h.planet.sys};}
+      else if(h.group)showInfoObj(h.group.userData.info);
+      else if(h.sys)showSystem(h.sys);
+    }
+  }
+  down=null;
+});
+let tipT=0;
+function hoverTip(e){
+  const now=performance.now();if(now-tipT<90)return;tipT=now;
+  const h=pickAt(e.clientX,e.clientY);
+  const tip=$('tip');
+  if(h&&h.sys){tip.textContent=h.sys.n+(h.sys.p.length?' · '+h.sys.p.length+' planet'+(h.sys.p.length===1?'':'s'):'');tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';cv.style.cursor='pointer';}
+  else if(h&&(h.solar||h.planet||h.group)){tip.textContent=(h.solar?h.solar.name:h.planet?h.planet.p.n:(h.group.userData.label||'Object'));tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';cv.style.cursor='pointer';}
+  else{tip.style.display='none';cv.style.cursor='grab';}
+}
+cv.addEventListener('wheel',e=>{e.preventDefault();tw=null;st.pos.addScaledVector(fwd(),-e.deltaY*0.6);},{passive:false});
+
+// ---------- search ----------
+const INDEX=[];
+SOLAR.forEach(o=>INDEX.push({name:o.name,kind:'solar',o}));
+EXO.forEach(s=>INDEX.push({name:s.n,kind:'sys',s}));
+const names=$('names');
+INDEX.forEach(x=>{const op=document.createElement('option');op.value=x.name;names.appendChild(op);});
+function doSearch(q){
+  q=q.trim().toLowerCase();if(!q)return;
+  const x=LOGIC.findFirst(INDEX,q);
+  if(!x)return;
+  if(x.kind==='solar'){flyTo({flyObj:x.o.mesh});showSolar(x.o);}
+  else flyTo({flySys:x.s});
+}
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch(e.target.value);});
+
+// ---------- highlights tour ----------
+const MILKY_INFO={type:'Galaxy',name:'Milky Way',text:'Our home galaxy: hundreds of billions of stars in a disk about 100,000 light-years across.',facts:['Our Sun sits about 26,000 light-years from the galaxy’s center.'],link:'https://science.nasa.gov/universe/',credit:'Artistic sky texture (three.js examples, MIT), not a photograph.'};
+function byIdInfo(id){return MILKY_INFO;}
+const HIGH=['Solar system','TRAPPIST-1','Kepler-22','51 Peg','HD 209458','11 Com'];
+const stops=[];
+stops.push({solar:true,id:'earth'},{solar:true,id:'saturn'},{solar:true,id:'jupiter'});
+HIGH.slice(1).forEach(n=>{const s=EXO.find(x=>x.n===n);if(s)stops.push({sys:s});});
+stops.push({galaxy:ANDROM},{galaxy:BH});
+let stopI=0;
+function showStop(){
+  const x=stops[stopI];
+  let name='';
+  if(x.solar){const o=byKey[x.id];name=o.name;flyTo({flyObj:o.mesh});showSolar(o);}
+  else if(x.sys){name=x.sys.n;flyTo({flySys:x.sys});}
+  else if(x.galaxy){name=x.galaxy.userData.label;flyToPoint(x.galaxy.position.clone(),900);showInfoObj(x.galaxy.userData.info);}
+  $('tName').textContent='Highlights · stop '+(stopI+1)+' of '+stops.length;
+  $('tText').textContent=name;
+}
+$('bTour').onclick=()=>{stopI=0;$('tour').classList.add('on');showStop();};
+$('tNext').onclick=()=>{stopI=Math.min(stopI+1,stops.length-1);showStop();};
+$('tPrev').onclick=()=>{stopI=Math.max(stopI-1,0);showStop();};
+$('tClose').onclick=()=>$('tour').classList.remove('on');
+// Keyboard-reachable object list: every solar-system object plus notable systems and deep-sky items
+function addBrowseButton(parentId,label,action){
+  const b=document.createElement('button');b.textContent=label;b.style.fontSize='13px';b.style.padding='5px 10px';
+  b.addEventListener('click',action);$(parentId).appendChild(b);
+}
+SOLAR.forEach(o=>addBrowseButton('browseSolar',o.name,()=>{flyTo({flyObj:o.mesh});showSolar(o);}));
+HIGH.slice(1).forEach(n=>{const sys=EXO.find(x=>x.n===n);if(sys)addBrowseButton('browseSys',n,()=>flyTo({flySys:sys}));});
+addBrowseButton('browseDeep','Milky Way (view from the solar system)',()=>{flyToPoint(new THREE.Vector3(0,0,0),320);showInfoObj(byIdInfo('milky'));});
+addBrowseButton('browseDeep','Andromeda galaxy',()=>{flyToPoint(ANDROM.position.clone(),900);showInfoObj(ANDROM.userData.info);});
+addBrowseButton('browseDeep','Spiral galaxy',()=>{flyToPoint(SPIRAL.position.clone(),900);showInfoObj(SPIRAL.userData.info);});
+addBrowseButton('browseDeep','Colorful nebula',()=>{flyToPoint(NEB.position.clone(),500);showInfoObj(NEB.userData.info);});
+addBrowseButton('browseDeep','Black hole in M87',()=>{flyToPoint(BH.position.clone(),400);showInfoObj(BH.userData.info);});
+const PHOTO_STOPS=[
+ {label:'Orion Nebula (photo)',pos:[-700,-200,-600],dist:300,info:{type:'Nebula (photo)',name:'Orion Nebula',text:'A huge cloud of gas and dust where many young stars are forming, seen here in infrared.',facts:['Stars are born in clouds like this one.'],link:'https://www.eso.org/public/images/eso1625a/',img:'assets/panel_orion.jpg',credit:'Photo: ESO / H. Drass et al. (CC BY 4.0).'}},
+ {label:'Carina Nebula: Webb and Hubble',pos:[-900,60,600],dist:300,info:{type:'Nebula (photo)',name:'Carina Nebula: Cosmic Cliffs',text:'Gas and dust cliffs in the Carina Nebula, shown by Webb (top) and Hubble (bottom).',facts:['Webb sees through dust that Hubble cannot, so the two views show different details.'],link:'https://science.nasa.gov/',img:'assets/panel_cliffs.jpg',credit:'Photo: NASA, ESA, CSA, and STScI.'}},
+ {label:'Carina Nebula: pillar detail',pos:[-900,40,640],dist:220,info:{type:'Nebula (photo)',name:'Carina Nebula: pillar',text:'A dark pillar of dust in the Carina Nebula.',facts:['Pillars like this one are dense enough to shield new stars from the glow around them.'],link:'https://science.nasa.gov/',img:'assets/panel_pillar.jpg',credit:'Photo: NASA, ESA, N. Smith (University of California, Berkeley), and The Hubble Heritage Team (STScI/AURA).'}},
+ {label:'Andromeda galaxy (photo)',pos:[-1100,-120,-900],dist:900,info:{type:'Galaxy (photo)',name:'Andromeda galaxy (M31)',text:'Our nearest large neighbor galaxy, with a Hubble survey outline on the photo.',facts:['Andromeda is about 2.5 million light-years away.'],link:'https://science.nasa.gov/',img:'assets/panel_m31.jpg',credit:'Photo: NASA, ESA, J. Dalcanton, B.F. Williams, and L.C. Johnson (University of Washington), the PHAT team, and R. Gendler. Ground-based background: DSS and © 2008 R. Gendler.'}},
+ {label:'Cosmic microwave background',pos:[-1500,0,-1200],dist:700,info:{type:'Early universe (map)',name:'Cosmic microwave background',text:'A map of the oldest light we can see, released about 380,000 years after the Big Bang. Blue and orange show tiny temperature differences.',facts:['These faint differences grew into the galaxies we see today.'],link:'https://www.esa.int/Science_Exploration/Space_Science/Planck',img:'assets/panel_cmb.jpg',credit:'Map: ESA and the Planck Collaboration (CC BY-SA 3.0 IGO or ESA Standard Licence).'}}
+];
+PHOTO_STOPS.forEach(x=>addBrowseButton('browseDeep',x.label,()=>{flyToPoint(new THREE.Vector3(...x.pos),x.dist);showInfoObj(x.info);}));
+$('bBrowse').onclick=()=>{const open=$('browse').style.display!=='block';$('browse').style.display=open?'block':'none';$('bBrowse').setAttribute('aria-expanded',String(open));};
+$('iClose').onclick=()=>$('info').classList.remove('on');
+$('iFly').onclick=()=>flyTo(current);
+$('bSolar').onclick=()=>{clearFocus();tw=null;flyToPoint(new THREE.Vector3(0,60,160),180);};
+
+// ---------- intro cinematic ----------
+let started=false,introT=0,introOn=false;
+function startIntro(){
+  introOn=true;introT=performance.now();
+  const from=new THREE.Vector3(0,900,2600);
+  st.pos.copy(from);st.yaw=0;st.pitch=-0.25;
+  tw={from:from.clone(),to:new THREE.Vector3(0,70,220),look:new THREE.Vector3(0,0,0),t0:performance.now(),dur:7000};
+  $('intro').classList.remove('gone');
+  setTimeout(()=>{$('intro').classList.add('gone');introOn=false;},4200);
+}
+$('bIntro').onclick=()=>{clearFocus();started=true;startIntro();};
+const skip=()=>{if(tw&&introOn){tw=null;st.pos.set(0,70,220);st.yaw=0;st.pitch=-0.35;$('intro').classList.add('gone');introOn=false;}};
+cv.addEventListener('dblclick',skip);addEventListener('keydown',e=>{if(e.key==='Escape')skip();});
+
+// ---------- sound (optional ambient) ----------
+let ac=null,amb=null,verbIn=null,ambOn=false,bellTimer=null;
+const BELL_NOTES=[293.66,329.63,369.99,440,493.88,587.33,739.99];
+function impulse(ctx,secs,decay){
+  const len=Math.floor(ctx.sampleRate*secs),buf=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay);}
+  return buf;
+}
+function brownNoise(ctx,secs){
+  const len=Math.floor(ctx.sampleRate*secs),buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+  let last=0;for(let i=0;i<len;i++){last=(last+0.02*(Math.random()*2-1))/1.02;d[i]=last*3.5;}
+  return buf;
+}
+function initAudio(){
+  if(ac)return true;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return false;
+  ac=new AC();
+  const master=ac.createGain();master.gain.value=0.9;master.connect(ac.destination);
+  // Reverb gives the sounds a sense of space
+  const verb=ac.createConvolver();verb.buffer=impulse(ac,4.5,3);
+  const wet=ac.createGain();wet.gain.value=0.6;verb.connect(wet).connect(master);
+  verbIn=verb;
+  // Ambient bus, starts silent
+  amb=ac.createGain();amb.gain.value=0;amb.connect(master);amb.connect(verb);
+  // Pad: a D minor chord of detuned sawtooths through a slowly moving low-pass filter
+  const pad=ac.createBiquadFilter();pad.type='lowpass';pad.frequency.value=600;pad.Q.value=3;pad.connect(amb);
+  const lfo=ac.createOscillator();lfo.frequency.value=0.03;
+  const lfoGain=ac.createGain();lfoGain.gain.value=350;lfo.connect(lfoGain).connect(pad.frequency);lfo.start();
+  [73.42,110,146.83,220].forEach((f,i)=>{
+    [-7,7].forEach(det=>{
+      const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det+(Math.random()*4-2);
+      const g=ac.createGain();g.gain.value=0.018/(i*0.6+1);
+      o.connect(g).connect(pad);o.start();
+    });
+  });
+  // Wind: filtered brown noise with a slow sweep
+  const noise=ac.createBufferSource();noise.buffer=brownNoise(ac,6);noise.loop=true;
+  const band=ac.createBiquadFilter();band.type='bandpass';band.frequency.value=500;band.Q.value=0.7;
+  const sweep=ac.createOscillator();sweep.frequency.value=0.05;
+  const sweepGain=ac.createGain();sweepGain.gain.value=250;sweep.connect(sweepGain).connect(band.frequency);sweep.start();
+  const windGain=ac.createGain();windGain.gain.value=0.25;
+  noise.connect(band).connect(windGain).connect(amb);noise.start();
+  return true;
+}
+// One soft bell: a sine with a quiet inharmonic overtone, sent through the reverb
+function bell(freq,gainAmt){
+  if(!ac)return;
+  const t=ac.currentTime;
+  const o=ac.createOscillator(),o2=ac.createOscillator();
+  o.type='sine';o.frequency.value=freq;
+  o2.type='sine';o2.frequency.value=freq*2.76;
+  const g=ac.createGain(),g2=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(gainAmt,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+4.5);
+  g2.gain.value=0.25;
+  o.connect(g);o2.connect(g2).connect(g);
+  g.connect(verbIn);
+  o.start(t);o2.start(t);o.stop(t+4.6);o2.stop(t+4.6);
+}
+function startBells(){
+  if(bellTimer)return;
+  bellTimer=setInterval(()=>{
+    if(!ambOn||!ac)return;
+    if(Math.random()<0.3){
+      const n=BELL_NOTES[Math.floor(Math.random()*BELL_NOTES.length)];
+      bell(Math.random()<0.25?n*2:n,0.05);
+    }
+  },2500);
+}
+function stopBells(){clearInterval(bellTimer);bellTimer=null;}
+function chime(){ if(ambOn&&ac) bell(BELL_NOTES[3]*(Math.random()<0.5?1:1.5),0.08); }
+function setAmb(on){
+  ambOn=on;
+  if(!initAudio()){$('snd').textContent='Sound: unavailable';return;}
+  if(ac.state==='suspended')ac.resume();
+  amb.gain.setTargetAtTime(on?0.6:0,ac.currentTime,on?2:1);
+  if(on)startBells();else stopBells();
+  $('snd').textContent='Sound: '+(on?'on':'off');
+  $('snd').setAttribute('aria-pressed',String(on));
+}
+$('snd').onclick=()=>setAmb(!ambOn);
+
+// ---------- start ----------
+const PLANETS=EXO.reduce((a,s)=>a+s.p.length,0);
+document.querySelectorAll('.cntS').forEach(e=>e.textContent=EXO.length.toLocaleString());
+document.querySelectorAll('.cntP').forEach(e=>e.textContent=PLANETS.toLocaleString());
+$('cntSys').textContent=EXO.length.toLocaleString();
+$('cntPl').textContent=PLANETS.toLocaleString();
+function skipIntro(){st.pos.set(0,70,220);st.yaw=0;st.pitch=-0.35;tw=null;$('intro').classList.add('gone');}
+function begin(sound){
+  started=true;$('start').classList.add('gone');
+  if(sound)setAmb(true);
+  if(reducedMotion)skipIntro();else startIntro();
+}
+$('bMotion').setAttribute('aria-pressed',String(reducedMotion));
+$('bMotion').textContent=reducedMotion?'Motion: reduced':'Motion: full';
+$('bMotion').onclick=()=>{reducedMotion=!reducedMotion;$('bMotion').setAttribute('aria-pressed',String(reducedMotion));$('bMotion').textContent=reducedMotion?'Motion: reduced':'Motion: full';};
+$('beginSound').onclick=()=>begin(true);
+$('beginSilent').onclick=()=>begin(false);
+
+
+// ---------- loop ----------
+let last=performance.now();
+function frame(now){
+  const dt=Math.min((now-last)/1000,0.1);last=now;
+  if(started){
+    if(!tw)moveKeys(dt);
+    updateTween();
+    SOLAR.forEach(o=>{if(o.a&&o.spd)o.ang+=dt*o.spd;});
+    SOLAR.forEach(o=>{
+      if(o.parent==='sun'||o.parent==='earth'){
+        const parent=o.parent==='sun'?new THREE.Vector3():byKey.earth.mesh.position;
+        o.mesh.position.set(parent.x+Math.cos(o.ang)*o.a,0,parent.z+Math.sin(o.ang)*o.a);
+      }
+      if(o.spin)o.mesh.rotation.y+=dt*o.spin;
+    });
+    // Solar system without a parent: the Sun stays at origin
+    byKey.sun.mesh.position.set(0,0,0);
+    if(focus){
+      focus.planets.forEach(pl=>{pl.ang+=dt*pl.spd;pl.mesh.position.set(Math.cos(pl.ang)*pl.a,0,Math.sin(pl.ang)*pl.a);});
+    }
+    if(!reducedMotion)galaxies.forEach(g=>{g.children[0].rotation.y+=dt*(g.userData.spin||0);});
+    NEB.rotation.y+=dt*0.02;
+    BH.userData.disk.rotation.z+=dt*0.5;
+    if(!reducedMotion){beltPts.rotation.y+=dt*0.01;kuiperPts.rotation.y+=dt*0.004;}
+    sunLight.position.set(0,0,0);
+    cam.position.copy(st.pos);cam.rotation.set(st.pitch,st.yaw,0);
+    updateLabels();
+  }
+  renderer.render(scene,cam);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
+window.cosmos={search:doSearch,count:()=>({systems:EXO.length,planets:EXO.reduce((a,s)=>a+s.p.length,0)})};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

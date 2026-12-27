@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "name": "NASA Exoplanet Archive, Planetary Systems (default parameter set)",
+      "url": "https://exoplanetarchive.ipac.caltech.edu/",
+      "file": "data/raw/planetary_systems_nasa.json",
+      "file_sha256": "c8f8dabc128f41f9da107a61e1565bbdbdb5f6e5f216519a0678e2a6d7064144",
+      "downloaded": "2026-12-27",
+      "rows": 6488
+    },
+    {
+      "name": "Open Exoplanet Catalogue (MIT), sky coordinates matched by name only",
+      "file": "data/oec_coords.json",
+      "matched_hosts": 3664
+    }
+  ],
+  "systems": 4877,
+  "planets": 6488,
+  "hosts_with_measured_position": 3664,
+  "hosts_with_placed_position": 1213,
+  "units": {
+    "mass": "Jupiter masses (converted from Earth masses, /317.8)",
+    "radius": "Jupiter radii (converted from Earth radii, /11.21)",
+    "distance": "parsecs",
+    "orbit": "AU (semi-major axis), days (period)"
+  },
+  "note": "Stars with pos=\"placed\" have no measured sky position. Do not read them as measurements."
+}
