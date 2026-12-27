@@ -2,7 +2,7 @@
 
 COSMOS lets you fly through the solar system, visit star systems from the **NASA Exoplanet Archive**, and explore galaxies, nebulae, and a black hole. Click any star to see its planets orbit. Create your own galaxy and name it.
 
-**Live site:** `https://<your-username>.github.io/cosmos-universe/` (available once GitHub Pages is enabled; see *Deploy*).
+**Live site:** https://cosmos-universe-website.vercel.app/
 
 > COSMOS is an independent project. It is **not an official NASA product**, and NASA does not endorse it.
 
